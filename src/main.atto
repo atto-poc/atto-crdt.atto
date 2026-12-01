@@ -1,0 +1,75 @@
+define class GCounter as
+  let mut Array<int> counts = new Array<int>();
+
+  constructor(int replicas) {
+    if replicas <= 0; do
+      rt fail("expected at least one replica");
+    fi
+    let int replica = 0;
+    while replica < replicas; do
+      self.counts.add(0);
+      replica = replica + 1;
+    done
+  }
+
+  pub increment(mut self GCounter)(int replica): bool {
+    if replica < 0 || replica >= self.counts.size; do
+      return false;
+    fi
+    self.counts.set(replica, self.counts.get(replica) + 1);
+    return true;
+  }
+
+  // An incoming entry is a per-replica total, not a delta.
+  pub merge_component(mut self GCounter)(int replica, int observed): bool {
+    if replica < 0 || replica >= self.counts.size || observed < 0; do
+      return false;
+    fi
+    if observed > self.counts.get(replica); do
+      self.counts.set(replica, observed);
+    fi
+    return true;
+  }
+
+  pub fnc component(int replica): int {
+    return self.counts.get(replica);
+  }
+
+  pub fnc value(): int {
+    let int sum = 0;
+    let int replica = 0;
+    while replica < self.counts.size; do
+      sum = sum + self.counts.get(replica);
+      replica = replica + 1;
+    done
+    return sum;
+  }
+end
+
+fnc exercise(): void {
+  let mut GCounter east = new GCounter(2);
+  let mut GCounter west = new GCounter(2);
+  check(east.increment(0) && east.increment(0), "east offline increments");
+  check(west.increment(1), "west first increment");
+  val oldWest = west.component(1);
+  check(west.increment(1) && west.increment(1), "west newer state");
+  check(east.merge_component(1, west.component(1)), "newer state arrives first");
+  check(east.merge_component(1, oldWest), "older state arrives late");
+  check(east.merge_component(1, west.component(1)), "duplicate state");
+  check(west.merge_component(0, east.component(0)), "east state reaches west");
+  check(!west.merge_component(2, 100), "unknown replica rejected");
+  check(!east.merge_component(1, -1), "negative count rejected");
+  check(east.component(0) == west.component(0) && east.component(1) == west.component(1), "per-replica convergence");
+  check(east.value() == 5 && west.value() == 5, "both replica totals converge");
+}
+
+fnc check(bool condition, String scenario): void {
+  if !condition; do
+    rt fail(scenario);
+  fi
+}
+
+pub fnc main(): void {
+  exercise();
+  stdio.stdout.println("PASS crdt");
+}
