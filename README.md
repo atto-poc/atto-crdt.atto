@@ -76,3 +76,27 @@ Keep state in explicit owners; use typed operations and bounded queues, with det
 
 Suggested layout: `src/` domain and adapters; `tests/` fixtures; `formal/` models; `bench/` workloads; `docs/` evidence. See [Atto specification](https://github.com/atto-lang/atto-spec) and [POC conformance](https://github.com/atto-poc/atto-poc-conformance).
 <!-- /atto-poc-roadmap-v1 -->
+
+<!-- atto-poc-implementation-v2 -->
+## Detailed implementation design (proposed)
+
+### Components and ownership
+Replica-owned counters, merge functions, bounded serialization, convergence oracle. Define typed operations and explicit error outcomes; state mutation belongs to a single identified owner.
+
+### Algorithm and milestones
+Preserve existing grow-only counter fixture; add state-based PN-counter then observed-remove set with unique operation tags and explicit tombstone policy. Never garbage collect tombstones without causal stability.
+
+### Executable acceptance workload
+Extend existing fixture with three replicas, duplicate/reordered offline updates, merge all permutations, compare against independent oracle; reject malformed replica IDs and overflow.
+
+### Formal obligations
+Check associativity, commutativity, idempotence and convergence under delivery assumptions; prove monotonicity for G-counter. Document model bounds, assumptions and counterexamples; distinguish model evidence from implementation evidence.
+
+### Benchmark
+Merge latency, bytes per replica and retained metadata. Record workload, source/compiler SHAs, runner, raw measurements and allocation/peak-memory data.
+
+### Delivery gates
+- Deterministic Atto fixture, independent oracle and negative tests.
+- Real guest integration, bounded resource tests and failure injection.
+- Formal checks and separate applicable backend qualification; AOT and zero-guest-GC require measured evidence. Host-only and zero-step CI do not certify guest execution.
+<!-- /atto-poc-implementation-v2 -->
