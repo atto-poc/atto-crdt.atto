@@ -69,7 +69,44 @@ fnc check(bool condition, String scenario): void {
   fi
 }
 
+fnc merge_order_fixture(int a, int b, int c, int first, int second, int third): void {
+  let mut GCounter counter = new GCounter(3);
+  let Array<int> expected = [a, b, c];
+  check(counter.merge_component(first, expected.get(first)), "first component");
+  check(counter.merge_component(second, expected.get(second)), "second component");
+  check(counter.merge_component(third, expected.get(third)), "third component");
+  check(counter.merge_component(first, 0), "stale component");
+  check(counter.merge_component(second, expected.get(second)), "duplicate component");
+  check(!counter.merge_component(-1, 1), "negative replica");
+  check(!counter.merge_component(3, 1), "out of range replica");
+  check(!counter.merge_component(third, -1), "negative total");
+  check(counter.component(0) == a && counter.component(1) == b && counter.component(2) == c, "component convergence");
+  check(counter.value() == a + b + c, "sum convergence");
+}
+
+fnc exhaustive_merge_orders(): void {
+  let int a = 0;
+  while a < 4; do
+    let int b = 0;
+    while b < 4; do
+      let int c = 0;
+      while c < 4; do
+        merge_order_fixture(a, b, c, 0, 1, 2);
+        merge_order_fixture(a, b, c, 0, 2, 1);
+        merge_order_fixture(a, b, c, 1, 0, 2);
+        merge_order_fixture(a, b, c, 1, 2, 0);
+        merge_order_fixture(a, b, c, 2, 0, 1);
+        merge_order_fixture(a, b, c, 2, 1, 0);
+        c = c + 1;
+      done
+      b = b + 1;
+    done
+    a = a + 1;
+  done
+}
+
 pub fnc main(): void {
   exercise();
+  exhaustive_merge_orders();
   stdio.stdout.println("PASS crdt");
 }
