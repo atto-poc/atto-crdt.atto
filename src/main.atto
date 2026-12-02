@@ -176,9 +176,80 @@ fnc exercise_pn(): void {
   check(edge.value() == -1, "negative result");
 }
 
+// Single-element observed-remove set with two unique, never-reused add dots.
+// 0 unseen, 1 observed add, 2 tombstone. Merge is pointwise maximum.
+// A real deployment must authenticate dot ownership and retain tombstones.
+define class ObservedRemove as
+  let mut Array<int> dots = [0,0];
+  pub add(mut self ObservedRemove)(int dot): bool {
+    if dot < 0 || dot >= 2; do return false; fi
+    if self.dots.get(dot) != 0; do return false; fi
+    self.dots.set(dot,1);
+    return true;
+  }
+  pub remove_observed(mut self ObservedRemove)(): void {
+    if self.dots.get(0) == 1; do self.dots.set(0,2); fi
+    if self.dots.get(1) == 1; do self.dots.set(1,2); fi
+  }
+  pub merge(mut self ObservedRemove)(int a,int b): bool {
+    if a < 0 || a > 2 || b < 0 || b > 2; do return false; fi
+    if a > self.dots.get(0); do self.dots.set(0,a); fi
+    if b > self.dots.get(1); do self.dots.set(1,b); fi
+    return true;
+  }
+  pub fnc dot_at(int dot): int { return self.dots.get(dot); }
+  pub fnc contains(): bool { return self.dots.get(0) == 1 || self.dots.get(1) == 1; }
+end
+fnc exercise_or(): void {
+  let int a = 0;
+  let int cases = 0;
+  while a < 3; do
+    let int b = 0;
+    while b < 3; do
+      let int c = 0;
+      while c < 3; do
+        let int d = 0;
+        while d < 3; do
+          let mut ObservedRemove left = new ObservedRemove();
+          let mut ObservedRemove right = new ObservedRemove();
+          check(left.merge(a,b) && left.merge(c,d), "forward dot join");
+          check(right.merge(c,d) && right.merge(a,b), "reverse dot join");
+          let int x = a;
+          let int y = b;
+          if c > x; do x = c; fi
+          if d > y; do y = d; fi
+          check(left.dot_at(0) == x && left.dot_at(1) == y, "dot maxima");
+          check(right.dot_at(0) == x && right.dot_at(1) == y, "reverse dot maxima");
+          check(left.merge(a,b) && left.dot_at(0) == x && left.dot_at(1) == y, "stale replay");
+          check(left.contains() == (x == 1 || y == 1), "membership projection");
+          cases = cases + 1;
+          d = d+1;
+        done
+        c = c+1;
+      done
+      b = b+1;
+    done
+    a = a+1;
+  done
+  check(cases == 81, "OR enumeration");
+  let mut ObservedRemove east = new ObservedRemove();
+  let mut ObservedRemove west = new ObservedRemove();
+  check(east.add(0) && west.add(1), "concurrent unique adds");
+  east.remove_observed();
+  check(!east.contains() && east.dot_at(1) == 0, "remove only observed dots");
+  check(east.merge(0,1) && east.contains(), "concurrent unseen add survives");
+  check(west.merge(2,0) && west.contains(), "remote observed removal");
+  check(east.merge(1,0) && east.dot_at(0) == 2, "old add cannot resurrect");
+  check(!east.add(0) && !east.add(-1), "dot reuse and invalid dot rejected");
+  check(!east.merge(2,3) && east.dot_at(1) == 1, "invalid snapshot atomic");
+  east.remove_observed();
+  check(west.merge(2,2) && !west.contains() && !east.contains(), "remove all seen dots");
+}
+
 pub fnc main(): void {
   exercise();
   exhaustive_merge_orders();
   exercise_pn();
+  exercise_or();
   stdio.stdout.println("PASS crdt");
 }
