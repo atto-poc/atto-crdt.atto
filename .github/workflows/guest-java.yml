@@ -50,3 +50,27 @@ jobs:
           diff -u "$RUNNER_TEMP/expected.stdout" "$RUNNER_TEMP/guest.stdout"
           sha256sum "$RUNNER_TEMP/guest.stdout"
           test -z "$(git status --porcelain --untracked-files=no)"
+  formal-pn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify pinned head and install Z3
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git rev-parse 'HEAD^{tree}'
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+      - name: Check PN model results
+        run: |
+          set -euo pipefail
+          z3 formal/pn-counter.smt2 > "$RUNNER_TEMP/actual"
+          cat "$RUNNER_TEMP/actual"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat sat > "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
