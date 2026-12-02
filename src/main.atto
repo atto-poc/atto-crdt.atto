@@ -69,7 +69,187 @@ fnc check(bool condition, String scenario): void {
   fi
 }
 
+fnc merge_order_fixture(int a, int b, int c, int first, int second, int third): void {
+  let mut GCounter counter = new GCounter(3);
+  let Array<int> expected = [a, b, c];
+  check(counter.merge_component(first, expected.get(first)), "first component");
+  check(counter.merge_component(second, expected.get(second)), "second component");
+  check(counter.merge_component(third, expected.get(third)), "third component");
+  check(counter.merge_component(first, 0), "stale component");
+  check(counter.merge_component(second, expected.get(second)), "duplicate component");
+  check(!counter.merge_component(-1, 1), "negative replica");
+  check(!counter.merge_component(3, 1), "out of range replica");
+  check(!counter.merge_component(third, -1), "negative total");
+  check(counter.component(0) == a && counter.component(1) == b && counter.component(2) == c, "component convergence");
+  check(counter.value() == a + b + c, "sum convergence");
+}
+
+fnc exhaustive_merge_orders(): void {
+  let int a = 0;
+  while a < 4; do
+    let int b = 0;
+    while b < 4; do
+      let int c = 0;
+      while c < 4; do
+        merge_order_fixture(a, b, c, 0, 1, 2);
+        merge_order_fixture(a, b, c, 0, 2, 1);
+        merge_order_fixture(a, b, c, 1, 0, 2);
+        merge_order_fixture(a, b, c, 1, 2, 0);
+        merge_order_fixture(a, b, c, 2, 0, 1);
+        merge_order_fixture(a, b, c, 2, 1, 0);
+        c = c + 1;
+      done
+      b = b + 1;
+    done
+    a = a + 1;
+  done
+}
+
+// Two fixed replicas. Each monotonically increasing lane is capped at 1e9.
+// The cap is a workload policy; local replica ownership is a caller contract.
+define class PNCounter as
+  let mut Array<int> positive = [0,0];
+  let mut Array<int> negative = [0,0];
+  pub increment(mut self PNCounter)(int replica): bool {
+    if replica < 0 || replica >= 2; do return false; fi
+    if self.positive.get(replica) >= 1000000000; do return false; fi
+    self.positive.set(replica,self.positive.get(replica)+1);
+    return true;
+  }
+  pub decrement(mut self PNCounter)(int replica): bool {
+    if replica < 0 || replica >= 2; do return false; fi
+    if self.negative.get(replica) >= 1000000000; do return false; fi
+    self.negative.set(replica,self.negative.get(replica)+1);
+    return true;
+  }
+  pub merge(mut self PNCounter)(int replica,int p,int n): bool {
+    if replica < 0 || replica >= 2 || p < 0 || n < 0 || p > 1000000000 || n > 1000000000; do return false; fi
+    if p > self.positive.get(replica); do self.positive.set(replica,p); fi
+    if n > self.negative.get(replica); do self.negative.set(replica,n); fi
+    return true;
+  }
+  pub fnc plus_at(int replica): int { return self.positive.get(replica); }
+  pub fnc minus_at(int replica): int { return self.negative.get(replica); }
+  pub fnc value(): int {
+    return (self.positive.get(0)+self.positive.get(1))-(self.negative.get(0)+self.negative.get(1));
+  }
+end
+fnc exercise_pn(): void {
+  let int p = 0;
+  let int cases = 0;
+  while p < 4; do
+    let int n = 0;
+    while n < 4; do
+      let int q = 0;
+      while q < 4; do
+        let int m = 0;
+        while m < 4; do
+          let mut PNCounter left = new PNCounter();
+          let mut PNCounter right = new PNCounter();
+          check(left.merge(0,p,n) && left.merge(0,q,m), "forward PN merge");
+          check(right.merge(0,q,m) && right.merge(0,p,n), "reverse PN merge");
+          let int ep = p;
+          let int en = n;
+          if q > ep; do ep = q; fi
+          if m > en; do en = m; fi
+          check(left.plus_at(0) == ep && left.minus_at(0) == en, "lane maxima");
+          check(right.plus_at(0) == ep && right.minus_at(0) == en, "reverse maxima");
+          check(left.merge(0,p,n) && right.merge(0,q,m), "duplicate merge");
+          check(left.merge(1,1,2) && right.merge(1,1,2), "independent replica");
+          check(left.value() == ep-en-1 && right.value() == ep-en-1, "signed value convergence");
+          cases = cases+1;
+          m = m+1;
+        done
+        q = q+1;
+      done
+      n = n+1;
+    done
+    p = p+1;
+  done
+  check(cases == 256, "PN enumeration");
+  let mut PNCounter edge = new PNCounter();
+  check(edge.merge(0,1000000000,1000000000), "lane cap");
+  check(!edge.increment(0) && !edge.decrement(0), "cap rejects increment");
+  check(!edge.merge(1,2,-1) && edge.plus_at(1) == 0, "invalid snapshot atomic");
+  check(!edge.merge(1,1000000001,0) && !edge.merge(-1,0,0), "range rejected");
+  check(edge.increment(1) && edge.decrement(1) && edge.decrement(1), "local signed changes");
+  check(edge.value() == -1, "negative result");
+}
+
+// Single-element observed-remove set with two unique, never-reused add dots.
+// 0 unseen, 1 observed add, 2 tombstone. Merge is pointwise maximum.
+// A real deployment must authenticate dot ownership and retain tombstones.
+define class ObservedRemove as
+  let mut Array<int> dots = [0,0];
+  pub add(mut self ObservedRemove)(int dot): bool {
+    if dot < 0 || dot >= 2; do return false; fi
+    if self.dots.get(dot) != 0; do return false; fi
+    self.dots.set(dot,1);
+    return true;
+  }
+  pub remove_observed(mut self ObservedRemove)(): void {
+    if self.dots.get(0) == 1; do self.dots.set(0,2); fi
+    if self.dots.get(1) == 1; do self.dots.set(1,2); fi
+  }
+  pub merge(mut self ObservedRemove)(int a,int b): bool {
+    if a < 0 || a > 2 || b < 0 || b > 2; do return false; fi
+    if a > self.dots.get(0); do self.dots.set(0,a); fi
+    if b > self.dots.get(1); do self.dots.set(1,b); fi
+    return true;
+  }
+  pub fnc dot_at(int dot): int { return self.dots.get(dot); }
+  pub fnc contains(): bool { return self.dots.get(0) == 1 || self.dots.get(1) == 1; }
+end
+fnc exercise_or(): void {
+  let int a = 0;
+  let int cases = 0;
+  while a < 3; do
+    let int b = 0;
+    while b < 3; do
+      let int c = 0;
+      while c < 3; do
+        let int d = 0;
+        while d < 3; do
+          let mut ObservedRemove left = new ObservedRemove();
+          let mut ObservedRemove right = new ObservedRemove();
+          check(left.merge(a,b) && left.merge(c,d), "forward dot join");
+          check(right.merge(c,d) && right.merge(a,b), "reverse dot join");
+          let int x = a;
+          let int y = b;
+          if c > x; do x = c; fi
+          if d > y; do y = d; fi
+          check(left.dot_at(0) == x && left.dot_at(1) == y, "dot maxima");
+          check(right.dot_at(0) == x && right.dot_at(1) == y, "reverse dot maxima");
+          check(left.merge(a,b) && left.dot_at(0) == x && left.dot_at(1) == y, "stale replay");
+          check(left.contains() == (x == 1 || y == 1), "membership projection");
+          cases = cases + 1;
+          d = d+1;
+        done
+        c = c+1;
+      done
+      b = b+1;
+    done
+    a = a+1;
+  done
+  check(cases == 81, "OR enumeration");
+  let mut ObservedRemove east = new ObservedRemove();
+  let mut ObservedRemove west = new ObservedRemove();
+  check(east.add(0) && west.add(1), "concurrent unique adds");
+  east.remove_observed();
+  check(!east.contains() && east.dot_at(1) == 0, "remove only observed dots");
+  check(east.merge(0,1) && east.contains(), "concurrent unseen add survives");
+  check(west.merge(2,0) && west.contains(), "remote observed removal");
+  check(east.merge(1,0) && east.dot_at(0) == 2, "old add cannot resurrect");
+  check(!east.add(0) && !east.add(-1), "dot reuse and invalid dot rejected");
+  check(!east.merge(2,3) && east.dot_at(1) == 1, "invalid snapshot atomic");
+  east.remove_observed();
+  check(west.merge(2,2) && !west.contains() && !east.contains(), "remove all seen dots");
+}
+
 pub fnc main(): void {
   exercise();
+  exhaustive_merge_orders();
+  exercise_pn();
+  exercise_or();
   stdio.stdout.println("PASS crdt");
 }
