@@ -74,3 +74,10 @@ jobs:
           cat "$RUNNER_TEMP/actual"
           printf '%s\n' unsat unsat unsat unsat unsat unsat sat > "$RUNNER_TEMP/expected"
           diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+      - name: Check observed-remove lattice
+        run: |
+          set -euo pipefail
+          z3 formal/observed-remove.smt2 > "$RUNNER_TEMP/or.actual"
+          cat "$RUNNER_TEMP/or.actual"
+          printf '%s\n' unsat unsat unsat unsat unsat unsat unsat sat > "$RUNNER_TEMP/or.expected"
+          diff -u "$RUNNER_TEMP/or.expected" "$RUNNER_TEMP/or.actual"
