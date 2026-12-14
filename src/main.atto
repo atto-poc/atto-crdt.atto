@@ -2,8 +2,8 @@ define class GCounter as
   let mut Array<int> counts = new Array<int>();
 
   constructor(int replicas) {
-    if replicas <= 0; do
-      rt fail("expected at least one replica");
+    if replicas <= 0 || replicas > 64; do
+      rt fail("expected 1 to 64 replicas");
     fi
     let int replica = 0;
     while replica < replicas; do
@@ -16,13 +16,16 @@ define class GCounter as
     if replica < 0 || replica >= self.counts.size; do
       return false;
     fi
+    if self.counts.get(replica) >= 33554431; do
+      return false;
+    fi
     self.counts.set(replica, self.counts.get(replica) + 1);
     return true;
   }
 
   // An incoming entry is a per-replica total, not a delta.
   pub merge_component(mut self GCounter)(int replica, int observed): bool {
-    if replica < 0 || replica >= self.counts.size || observed < 0; do
+    if replica < 0 || replica >= self.counts.size || observed < 0 || observed > 33554431; do
       return false;
     fi
     if observed > self.counts.get(replica); do
@@ -246,7 +249,27 @@ fnc exercise_or(): void {
   check(west.merge(2,2) && !west.contains() && !east.contains(), "remove all seen dots");
 }
 
+fnc exercise_gcounter_bounds(): void {
+  let mut east = new GCounter(64);
+  let mut west = new GCounter(64);
+  let int i = 0;
+  while i < 64; do
+    check(east.merge_component(i, 33554430), "near cap");
+    check(east.increment(i), "last admitted increment");
+    check(!east.increment(i), "overflow rejected");
+    check(!east.merge_component(i, 33554432), "oversized remote component rejected");
+    check(east.merge_component(i, 0), "stale remote component admitted");
+    check(west.merge_component(i, east.component(i)), "merge saturated lane");
+    check(west.merge_component(i, east.component(i)), "duplicate saturated lane");
+    i = i + 1;
+  done
+  check(east.value() == 2147483584 && west.value() == east.value(), "portable sum bound");
+  check(!east.merge_component(64, 1), "unknown replica rejected");
+  check(east.value() == 2147483584, "rejection leaves sum unchanged");
+}
+
 pub fnc main(): void {
+  exercise_gcounter_bounds();
   exercise();
   exhaustive_merge_orders();
   exercise_pn();
