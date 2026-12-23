@@ -1,0 +1,45 @@
+// crdt_fixture.atto — a small deterministic CRDT fixture for the harness.
+//
+// Mirrors the GCounter merge law from src/main.atto: an incoming entry is a
+// per-replica total, and merging is a pointwise maximum, so the result is
+// order-independent, idempotent, and monotonic. Two diverged replicas must
+// converge to the same component values after exchanging state.
+
+fnc merge_lanes(borrow mut Array<int> mine, borrow mut Array<int> other): void {
+  let int i = 0;
+  while i < mine.size; do
+    if other.get(i) > mine.get(i); do
+      mine.set(i, other.get(i));
+    fi
+    i = i + 1;
+  done
+}
+
+fnc main(): void {
+  let mut Array<int> east = new Array<int>();
+  let mut Array<int> west = new Array<int>();
+  east.add(0);
+  east.add(0);
+  west.add(0);
+  west.add(0);
+  east.set(0, 3);
+  west.set(1, 5);
+
+  merge_lanes(east, west);
+  merge_lanes(west, east);
+
+  if !(east.get(0) == 3 && east.get(1) == 5); do
+    rt fail("east convergence");
+  fi
+  if !(west.get(0) == 3 && west.get(1) == 5); do
+    rt fail("west convergence");
+  fi
+
+  // Idempotence: a duplicate exchange changes nothing.
+  merge_lanes(east, west);
+  if !(east.get(0) == 3 && east.get(1) == 5 && west.get(0) == 3 && west.get(1) == 5); do
+    rt fail("idempotent merge");
+  fi
+
+  stdio.stdout.println("PASS crdt-fixture");
+}
