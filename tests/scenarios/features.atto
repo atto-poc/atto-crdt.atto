@@ -40,7 +40,7 @@ define serial actor Counter as
   on_start(): void { return; }
   on_stop(): void { return; }
   receive(ActorMail<int> mail) -> void {
-    self.count = self.count + mail.value;
+    set self.count <- self.count + mail.value;
   }
 end
 
@@ -49,7 +49,7 @@ define persistent actor Ledger as
     mut int balance = 0;
   }
   receive(ActorMail<int> mail) -> void {
-    self.balance = self.balance + mail.value;
+    set self.balance <- self.balance + mail.value;
   }
 end
 
@@ -58,7 +58,7 @@ define durable actor Vault as
     mut int sealed = 0;
   }
   receive(ActorMail<int> mail) -> void {
-    self.sealed = self.sealed + mail.value;
+    set self.sealed <- self.sealed + mail.value;
   }
 end
 
@@ -88,7 +88,7 @@ fnc first<T>(Array<T> xs): T {
 }
 
 fnc bump(mut int n): int {
-  n = n + 1;
+  set n <- n + 1;
   return n;
 }
 
@@ -112,8 +112,8 @@ fnc sum(int[] xs): int {
   let int total = 0;
   let int i = 0;
   while i < xs.size do
-    total = total + xs.get(i);
-    i = i + 1;
+    set total <- total + xs.get(i);
+    set i <- i + 1;
   done
   return total;
 }
@@ -123,22 +123,22 @@ fnc exercise(): void {
   val Point p = Point(x = 3, y = 4);
   check(p.x + p.y == 7, "record literal fields");
   // Enum match over.
-  match Shape.Circle over
+  do match<void> Shape.Circle over
     on Shape.Circle -> { check(true, "circle arm"); }
     on Shape.Square -> { check(false, "square arm"); }
     on Shape.Triangle -> { check(false, "triangle arm"); }
   end
   // Match brace form.
-  match 2 {
-    1 -> stdio.println("one");
-    _ -> stdio.println("other");
-  }
+  do match<void> 2 over
+    on 1 -> { stdio.println("one"); }
+    on _ -> { stdio.println("other"); }
+  end
   // Type alias, define const, const local, const mut.
   val Meters m = 5;
   check(m == 5 && MAX_RETRIES == 3, "alias and define const");
   const int limit = 10;
   const mut int counter = 0;
-  counter = counter + 1;
+  set counter <- counter + 1;
   check(limit == 10 && counter == 1, "const local and const mut");
   // Generic class, constructor, static fnc, generic fnc, mut param.
   val Box<int> box = Box<int>.make(42);
@@ -230,10 +230,10 @@ fnc exercise(): void {
   check(pos == 1, "where refined type");
   // State container and virtual actor declarations are exercised by use.
   val Cache cache = new Cache();
-  cache.hits = 1;
+  set cache.hits <- 1;
   check(cache.hits == 1, "state container");
   val Session session = new Session();
-  session.visits = 2;
+  set session.visits <- 2;
   check(session.visits == 2, "virtual actor");
   val Child child = new Child();
   check(child.label() == "child" && child.name() == "child", "extends/implements/override");
