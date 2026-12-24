@@ -1,22 +1,24 @@
+// Modernized to AttoLang canonical grammar (atto-spec 2026-12-22) + playground idioms.
+// Target: eventually compile+run; not yet compiler-verified.
 define class GCounter as
-  let mut Array<int> counts = new Array<int>();
+  let mut Array<int> counts = [];
 
   constructor(int replicas) {
-    if replicas <= 0 || replicas > 64; do
-      rt fail("expected 1 to 64 replicas");
+    if replicas <= 0 || replicas > 64 do
+      throw! new Error("expected 1 to 64 replicas");
     fi
     let int replica = 0;
-    while replica < replicas; do
+    while replica < replicas do
       self.counts.add(0);
       replica = replica + 1;
     done
   }
 
-  pub increment(mut self GCounter)(int replica): bool {
-    if replica < 0 || replica >= self.counts.size; do
+  pub fnc increment(mut self, int replica): bool {
+    if replica < 0 || replica >= self.counts.size do
       return false;
     fi
-    if self.counts.get(replica) >= 33554431; do
+    if self.counts.get(replica) >= 33554431 do
       return false;
     fi
     self.counts.set(replica, self.counts.get(replica) + 1);
@@ -24,11 +26,11 @@ define class GCounter as
   }
 
   // An incoming entry is a per-replica total, not a delta.
-  pub merge_component(mut self GCounter)(int replica, int observed): bool {
-    if replica < 0 || replica >= self.counts.size || observed < 0 || observed > 33554431; do
+  pub fnc merge_component(mut self, int replica, int observed): bool {
+    if replica < 0 || replica >= self.counts.size || observed < 0 || observed > 33554431 do
       return false;
     fi
-    if observed > self.counts.get(replica); do
+    if observed > self.counts.get(replica) do
       self.counts.set(replica, observed);
     fi
     return true;
@@ -41,7 +43,7 @@ define class GCounter as
   pub fnc value(): int {
     let int sum = 0;
     let int replica = 0;
-    while replica < self.counts.size; do
+    while replica < self.counts.size do
       sum = sum + self.counts.get(replica);
       replica = replica + 1;
     done
@@ -66,9 +68,9 @@ fnc exercise(): void {
   check(east.value() == 5 && west.value() == 5, "both replica totals converge");
 }
 
-fnc check(bool condition, String scenario): void {
-  if !condition; do
-    rt fail(scenario);
+fnc check(bool condition, string scenario): void {
+  if !condition do
+    throw! new Error(scenario);
   fi
 }
 
@@ -89,11 +91,11 @@ fnc merge_order_fixture(int a, int b, int c, int first, int second, int third): 
 
 fnc exhaustive_merge_orders(): void {
   let int a = 0;
-  while a < 4; do
+  while a < 4 do
     let int b = 0;
-    while b < 4; do
+    while b < 4 do
       let int c = 0;
-      while c < 4; do
+      while c < 4 do
         merge_order_fixture(a, b, c, 0, 1, 2);
         merge_order_fixture(a, b, c, 0, 2, 1);
         merge_order_fixture(a, b, c, 1, 0, 2);
@@ -113,22 +115,22 @@ fnc exhaustive_merge_orders(): void {
 define class PNCounter as
   let mut Array<int> positive = [0,0];
   let mut Array<int> negative = [0,0];
-  pub increment(mut self PNCounter)(int replica): bool {
-    if replica < 0 || replica >= 2; do return false; fi
-    if self.positive.get(replica) >= 1000000000; do return false; fi
+  pub fnc increment(mut self, int replica): bool {
+    if replica < 0 || replica >= 2 do return false; fi
+    if self.positive.get(replica) >= 1000000000 do return false; fi
     self.positive.set(replica,self.positive.get(replica)+1);
     return true;
   }
-  pub decrement(mut self PNCounter)(int replica): bool {
-    if replica < 0 || replica >= 2; do return false; fi
-    if self.negative.get(replica) >= 1000000000; do return false; fi
+  pub fnc decrement(mut self, int replica): bool {
+    if replica < 0 || replica >= 2 do return false; fi
+    if self.negative.get(replica) >= 1000000000 do return false; fi
     self.negative.set(replica,self.negative.get(replica)+1);
     return true;
   }
-  pub merge(mut self PNCounter)(int replica,int p,int n): bool {
-    if replica < 0 || replica >= 2 || p < 0 || n < 0 || p > 1000000000 || n > 1000000000; do return false; fi
-    if p > self.positive.get(replica); do self.positive.set(replica,p); fi
-    if n > self.negative.get(replica); do self.negative.set(replica,n); fi
+  pub fnc merge(mut self, int replica,int p,int n): bool {
+    if replica < 0 || replica >= 2 || p < 0 || n < 0 || p > 1000000000 || n > 1000000000 do return false; fi
+    if p > self.positive.get(replica) do self.positive.set(replica,p); fi
+    if n > self.negative.get(replica) do self.negative.set(replica,n); fi
     return true;
   }
   pub fnc plus_at(int replica): int { return self.positive.get(replica); }
@@ -140,21 +142,21 @@ end
 fnc exercise_pn(): void {
   let int p = 0;
   let int cases = 0;
-  while p < 4; do
+  while p < 4 do
     let int n = 0;
-    while n < 4; do
+    while n < 4 do
       let int q = 0;
-      while q < 4; do
+      while q < 4 do
         let int m = 0;
-        while m < 4; do
+        while m < 4 do
           let mut PNCounter left = new PNCounter();
           let mut PNCounter right = new PNCounter();
           check(left.merge(0,p,n) && left.merge(0,q,m), "forward PN merge");
           check(right.merge(0,q,m) && right.merge(0,p,n), "reverse PN merge");
           let int ep = p;
           let int en = n;
-          if q > ep; do ep = q; fi
-          if m > en; do en = m; fi
+          if q > ep do ep = q; fi
+          if m > en do en = m; fi
           check(left.plus_at(0) == ep && left.minus_at(0) == en, "lane maxima");
           check(right.plus_at(0) == ep && right.minus_at(0) == en, "reverse maxima");
           check(left.merge(0,p,n) && right.merge(0,q,m), "duplicate merge");
@@ -184,20 +186,20 @@ fnc exercise_pn(): void {
 // A real deployment must authenticate dot ownership and retain tombstones.
 define class ObservedRemove as
   let mut Array<int> dots = [0,0];
-  pub add(mut self ObservedRemove)(int dot): bool {
-    if dot < 0 || dot >= 2; do return false; fi
-    if self.dots.get(dot) != 0; do return false; fi
+  pub fnc add(mut self, int dot): bool {
+    if dot < 0 || dot >= 2 do return false; fi
+    if self.dots.get(dot) != 0 do return false; fi
     self.dots.set(dot,1);
     return true;
   }
-  pub remove_observed(mut self ObservedRemove)(): void {
-    if self.dots.get(0) == 1; do self.dots.set(0,2); fi
-    if self.dots.get(1) == 1; do self.dots.set(1,2); fi
+  pub fnc remove_observed(mut self, ): void {
+    if self.dots.get(0) == 1 do self.dots.set(0,2); fi
+    if self.dots.get(1) == 1 do self.dots.set(1,2); fi
   }
-  pub merge(mut self ObservedRemove)(int a,int b): bool {
-    if a < 0 || a > 2 || b < 0 || b > 2; do return false; fi
-    if a > self.dots.get(0); do self.dots.set(0,a); fi
-    if b > self.dots.get(1); do self.dots.set(1,b); fi
+  pub fnc merge(mut self, int a,int b): bool {
+    if a < 0 || a > 2 || b < 0 || b > 2 do return false; fi
+    if a > self.dots.get(0) do self.dots.set(0,a); fi
+    if b > self.dots.get(1) do self.dots.set(1,b); fi
     return true;
   }
   pub fnc dot_at(int dot): int { return self.dots.get(dot); }
@@ -206,21 +208,21 @@ end
 fnc exercise_or(): void {
   let int a = 0;
   let int cases = 0;
-  while a < 3; do
+  while a < 3 do
     let int b = 0;
-    while b < 3; do
+    while b < 3 do
       let int c = 0;
-      while c < 3; do
+      while c < 3 do
         let int d = 0;
-        while d < 3; do
+        while d < 3 do
           let mut ObservedRemove left = new ObservedRemove();
           let mut ObservedRemove right = new ObservedRemove();
           check(left.merge(a,b) && left.merge(c,d), "forward dot join");
           check(right.merge(c,d) && right.merge(a,b), "reverse dot join");
           let int x = a;
           let int y = b;
-          if c > x; do x = c; fi
-          if d > y; do y = d; fi
+          if c > x do x = c; fi
+          if d > y do y = d; fi
           check(left.dot_at(0) == x && left.dot_at(1) == y, "dot maxima");
           check(right.dot_at(0) == x && right.dot_at(1) == y, "reverse dot maxima");
           check(left.merge(a,b) && left.dot_at(0) == x && left.dot_at(1) == y, "stale replay");
@@ -253,7 +255,7 @@ fnc exercise_gcounter_bounds(): void {
   let mut east = new GCounter(64);
   let mut west = new GCounter(64);
   let int i = 0;
-  while i < 64; do
+  while i < 64 do
     check(east.merge_component(i, 33554430), "near cap");
     check(east.increment(i), "last admitted increment");
     check(!east.increment(i), "overflow rejected");
@@ -274,5 +276,5 @@ pub fnc main(): void {
   exhaustive_merge_orders();
   exercise_pn();
   exercise_or();
-  stdio.stdout.println("PASS crdt");
+  stdio.println("PASS crdt");
 }

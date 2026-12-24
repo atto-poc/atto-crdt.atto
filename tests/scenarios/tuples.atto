@@ -1,0 +1,55 @@
+// Tuple variations: every attested construction and access form.
+// tuple(), Tuple.of(), dot-tuple .(), parenthesized literals, bracket
+// types, .0/.1/.2 positional access, dynamic index, apply, and
+// pipe-destructuring. All are exercised by exercise().
+fnc check(bool ok, string scenario): void {
+  if !ok do throw! new Error(scenario); fi
+}
+
+fnc add(int a, int b): int { return a + b; }
+
+fnc take(int n, int k): Tuple[int, int] {
+  return tuple(n, k);
+}
+
+fnc exercise(): void {
+  // tuple() constructor with Tuple[int, int] type.
+  val Tuple[int, int] a = tuple(20, 22);
+  check(a.0 == 20 && a.1 == 22, "tuple() with .0/.1");
+  // Tuple.of() constructor.
+  val Tuple[int, int] b = Tuple.of(20, 22);
+  check(b.0 == 20 && b.1 == 22, "Tuple.of() with .0/.1");
+  // Dot-tuple literal .() with Tuple<infer T>.
+  val Tuple<infer T> c = .(1, true);
+  check(c.0 == 1, "dot-tuple .() with .0");
+  // Parenthesized literal.
+  val Tuple<int, string, int> d = (1, "one", 3);
+  check(d.0 == 1 && d.1 == "one" && d.2 == 3, "parenthesized literal .0/.1/.2");
+  // Bracket tuple type [A, B] (spec 17) with bracket literal.
+  val [int, string] e = [7, "seven"];
+  check(e.0 == 7 && e.1 == "seven", "bracket tuple type");
+  // Dynamic index access.
+  val Tuple[int, int] f = tuple(11, 42);
+  val int index = 1;
+  check(f[index] == 42, "dynamic index access");
+  // Function apply with a tuple argument.
+  val Fnc<int, int> doubler = |int x| -> x * 2;
+  check(doubler.apply(tuple(21)) == 42, "apply with tuple()");
+  check(add.apply(Tuple.of(20, 22)) == 42, "apply with Tuple.of()");
+  // Pipe-destructuring: tuple piped into a multi-parameter lambda.
+  val int first = tuple(1, 2, 3) |> |a, b, c| -> a;
+  check(first == 1, "pipe-destructuring");
+  val int sum = tuple(20, 22) |> add;
+  check(sum == 42, "tuple piped to function");
+  // Tuple returned from a function, accessed positionally.
+  val Tuple[int, int] g = take(5, 6);
+  check(g.0 + g.1 == 11, "tuple return value");
+  // Tuple equality by content.
+  check(tuple(1, 2) == tuple(1, 2), "tuple equality");
+  check(tuple(1, 2) != tuple(1, 3), "tuple inequality");
+}
+
+pub fnc main(): void {
+  exercise();
+  stdio.println("PASS tuples");
+}
