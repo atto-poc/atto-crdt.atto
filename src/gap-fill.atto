@@ -1,0 +1,67 @@
+// Design fixture, not a compiler claim.
+// Gap-fill coverage: generator-yield, lifetime-inference, markers-brands.
+// Extends src/main.atto (GCounter) in the same dialect.
+import namespace stdio from std.io;
+
+// --- generator-yield ----------------------------------------------------------
+// `*gen` callables with `yield` and `yield*` delegation (play: generators.atto),
+// consumed by `for ... in ... do ... done`. Lazy op replay for counter sync:
+// a remote replica streams its ops without materialising an intermediate array.
+fnc *gen replay_ops(Array<int> ops): Generator<int> {
+  let int i = 0;
+  while i < ops.size do
+    yield ops.get(i);
+    set i <- i + 1;
+  done
+}
+
+fnc *gen merged_stream(Array<int> local, Array<int> remote): Generator<int> {
+  yield* replay_ops(local);
+  yield* replay_ops(remote);
+}
+
+// --- lifetime-inference -------------------------------------------------------
+// Spec 27-inferred-lifetimes: lifetimes are inferred by default (no apostrophe
+// markers); when provenance is ambiguous across inputs, a named lifetime
+// argument `lt! a` disambiguates. Region/lifetime is one of the three
+// composed safety dimensions — a borrowed view is admissible only while the
+// owning region outlives the read, and unknown proofs fail closed.
+fnc borrow_longest<T, lt! a, lt! b>(
+    x: Borrow<T, lt=a>,
+    y: Borrow<T, lt=b>
+) -> Borrow<T, lt=a> {
+  return x;
+}
+
+fnc prune_view(Borrow<Array<int>> counters): Borrow<Array<int>> {
+  // Borrowed read-only view for compaction: no copy, no tracing-GC step.
+  // The guest zero-GC profile reclaims only when owning authority drops.
+  return counters;
+}
+
+// --- markers-brands -----------------------------------------------------------
+// Nominal brand over the replica identity: two structurally identical counters
+// from different replicas must not merge by shape alone. The brand marker keeps
+// the merge nominal even though the payloads are structurally equal.
+define pub struct ReplicaBrand as
+  string node;
+  int epoch;
+
+fnc same_brand(ReplicaBrand a, ReplicaBrand b): bool {
+  return a.node == b.node && a.epoch == b.epoch;
+}
+
+pub fnc gap_fill(): int {
+  let int sum = 0;
+  val Array<int> local = [1, 2, 3];
+  val Array<int> remote = [4, 5];
+  for value in merged_stream(local, remote) do
+    sum += value;
+  done
+  val bool branded = same_brand(ReplicaBrand(node: "r1", epoch: 0),
+                                ReplicaBrand(node: "r1", epoch: 0));
+  if !branded do
+    return -1;
+  fi
+  return sum; // 15
+}
