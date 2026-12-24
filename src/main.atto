@@ -10,7 +10,7 @@ define class GCounter as
     let int replica = 0;
     while replica < replicas do
       self.counts.add(0);
-      replica = replica + 1;
+      set replica <- replica + 1;
     done
   }
 
@@ -44,8 +44,8 @@ define class GCounter as
     let int sum = 0;
     let int replica = 0;
     while replica < self.counts.size do
-      sum = sum + self.counts.get(replica);
-      replica = replica + 1;
+      set sum <- sum + self.counts.get(replica);
+      set replica <- replica + 1;
     done
     return sum;
   }
@@ -102,11 +102,11 @@ fnc exhaustive_merge_orders(): void {
         merge_order_fixture(a, b, c, 1, 2, 0);
         merge_order_fixture(a, b, c, 2, 0, 1);
         merge_order_fixture(a, b, c, 2, 1, 0);
-        c = c + 1;
+        set c <- c + 1;
       done
-      b = b + 1;
+      set b <- b + 1;
     done
-    a = a + 1;
+    set a <- a + 1;
   done
 }
 
@@ -155,21 +155,21 @@ fnc exercise_pn(): void {
           check(right.merge(0,q,m) && right.merge(0,p,n), "reverse PN merge");
           let int ep = p;
           let int en = n;
-          if q > ep do ep = q; fi
-          if m > en do en = m; fi
+          if q > ep do set ep <- q; fi
+          if m > en do set en <- m; fi
           check(left.plus_at(0) == ep && left.minus_at(0) == en, "lane maxima");
           check(right.plus_at(0) == ep && right.minus_at(0) == en, "reverse maxima");
           check(left.merge(0,p,n) && right.merge(0,q,m), "duplicate merge");
           check(left.merge(1,1,2) && right.merge(1,1,2), "independent replica");
           check(left.value() == ep-en-1 && right.value() == ep-en-1, "signed value convergence");
-          cases = cases+1;
-          m = m+1;
+          set cases <- cases+1;
+          set m <- m+1;
         done
-        q = q+1;
+        set q <- q+1;
       done
-      n = n+1;
+      set n <- n+1;
     done
-    p = p+1;
+    set p <- p+1;
   done
   check(cases == 256, "PN enumeration");
   let mut PNCounter edge = new PNCounter();
@@ -221,20 +221,20 @@ fnc exercise_or(): void {
           check(right.merge(c,d) && right.merge(a,b), "reverse dot join");
           let int x = a;
           let int y = b;
-          if c > x do x = c; fi
-          if d > y do y = d; fi
+          if c > x do set x <- c; fi
+          if d > y do set y <- d; fi
           check(left.dot_at(0) == x && left.dot_at(1) == y, "dot maxima");
           check(right.dot_at(0) == x && right.dot_at(1) == y, "reverse dot maxima");
           check(left.merge(a,b) && left.dot_at(0) == x && left.dot_at(1) == y, "stale replay");
           check(left.contains() == (x == 1 || y == 1), "membership projection");
-          cases = cases + 1;
-          d = d+1;
+          set cases <- cases + 1;
+          set d <- d+1;
         done
-        c = c+1;
+        set c <- c+1;
       done
-      b = b+1;
+      set b <- b+1;
     done
-    a = a+1;
+    set a <- a+1;
   done
   check(cases == 81, "OR enumeration");
   let mut ObservedRemove east = new ObservedRemove();
@@ -263,7 +263,7 @@ fnc exercise_gcounter_bounds(): void {
     check(east.merge_component(i, 0), "stale remote component admitted");
     check(west.merge_component(i, east.component(i)), "merge saturated lane");
     check(west.merge_component(i, east.component(i)), "duplicate saturated lane");
-    i = i + 1;
+    set i <- i + 1;
   done
   check(east.value() == 2147483584 && west.value() == east.value(), "portable sum bound");
   check(!east.merge_component(64, 1), "unknown replica rejected");
