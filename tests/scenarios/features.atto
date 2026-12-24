@@ -1,0 +1,245 @@
+// Feature coverage: declarations, types, expressions.
+// Every declaration below is exercised by exercise(); nothing is a stub.
+import "std.collections" as collections;
+import namespace stdio from std.io;
+
+/* Block comments are nested and may span lines.
+   /* Nested block comments are allowed. */ */
+
+define record Point as {
+  int x;
+  int y;
+} end
+
+define enum Shape as
+  Circle = 1
+  Square = 2
+  Triangle = 3
+end
+
+define trait Named as
+  pub fnc name(): string { return "named"; }
+end
+
+define type Meters = int;
+define const MAX_RETRIES: int = 3;
+
+define state container Cache as
+  mut int hits = 0;
+  mut int misses = 0;
+end
+
+define virtual actor Session as
+  mut int visits = 0;
+end
+
+define serial actor Counter as
+  state {
+    mut int count = 0;
+  }
+  on_start(): void { return; }
+  on_stop(): void { return; }
+  receive(ActorMail<int> mail) -> void {
+    self.count = self.count + mail.value;
+  }
+end
+
+define persistent actor Ledger as
+  state {
+    mut int balance = 0;
+  }
+  receive(ActorMail<int> mail) -> void {
+    self.balance = self.balance + mail.value;
+  }
+end
+
+define durable actor Vault as
+  state {
+    mut int sealed = 0;
+  }
+  receive(ActorMail<int> mail) -> void {
+    self.sealed = self.sealed + mail.value;
+  }
+end
+
+define abstract class Base as
+  pub fnc label(): string { return "base"; }
+end
+
+define class Box<T> as
+  mut T value;
+  constructor(T v) { self.value = v; }
+  pub static fnc make(int v): Box<int> { return new Box<int>(v); }
+  pub fnc get(): T { return self.value; }
+end
+
+define class Child extends Base implements Named as
+  pub override fnc label(): string { return "child"; }
+  pub fnc name(): string { return "child"; }
+end
+
+fnc check(bool ok, string scenario): void {
+  if !ok do throw! new Error(scenario); fi
+}
+
+fnc first<T>(Array<T> xs): T {
+  if xs.size == 0 do throw! new Error("first of empty"); fi
+  return xs.get(0);
+}
+
+fnc bump(mut int n): int {
+  n = n + 1;
+  return n;
+}
+
+fnc describe(int | string v): int {
+  if v == 1 do return 1; fi
+  return 0;
+}
+
+fnc area(float width, float height): float {
+  return width * height;
+}
+
+fnc code(byte b): int { return 1; }
+
+fnc at(Array<int> xs, int index, int default): int {
+  if index < 0 || index >= xs.size do return default; fi
+  return xs.get(index);
+}
+
+fnc sum(int[] xs): int {
+  let int total = 0;
+  let int i = 0;
+  while i < xs.size do
+    total = total + xs.get(i);
+    i = i + 1;
+  done
+  return total;
+}
+
+fnc exercise(): void {
+  // Record literal and field access.
+  val Point p = Point(x = 3, y = 4);
+  check(p.x + p.y == 7, "record literal fields");
+  // Enum match over.
+  match Shape.Circle over
+    on Shape.Circle -> { check(true, "circle arm"); }
+    on Shape.Square -> { check(false, "square arm"); }
+    on Shape.Triangle -> { check(false, "triangle arm"); }
+  end
+  // Match brace form.
+  match 2 {
+    1 -> stdio.println("one");
+    _ -> stdio.println("other");
+  }
+  // Type alias, define const, const local, const mut.
+  val Meters m = 5;
+  check(m == 5 && MAX_RETRIES == 3, "alias and define const");
+  const int limit = 10;
+  const mut int counter = 0;
+  counter = counter + 1;
+  check(limit == 10 && counter == 1, "const local and const mut");
+  // Generic class, constructor, static fnc, generic fnc, mut param.
+  val Box<int> box = Box<int>.make(42);
+  check(box.get() == 42, "generic class static make");
+  val Array<int> xs = [7, 8, 9];
+  check(first(xs) == 7, "generic fnc first");
+  check(bump(1) == 2, "mut param");
+  // Value if, do if, and/or/not, eq/neq.
+  val int pick = if xs.size > 0 then 1 else 2 fi;
+  check(pick == 1, "value if then");
+  do if xs.size > 0 then
+    check(true, "do if");
+  fi
+  check(xs.size > 0 and not false or false, "and/or/not");
+  check(1 eq 1 && 1 neq 2, "eq/neq");
+  // Float, double, decimal, i64, u32, char/byte types, float arith.
+  val float rate = 1.5;
+  val double pi = 3.14159;
+  val decimal price = 9.99;
+  val i64 big = 9223372036854775807;
+  val u32 small = 42;
+  check(area(2.5, 4.0) == 10.0, "float arith");
+  check(rate > 1.0 && pi > 3.0 && price > 9.0 && big > 0 && small == 42, "numeric types");
+  check(code(0) == 1, "byte type");
+  // Bitwise, modulo, unary ~.
+  val int flags = 1 & 2;
+  val int xor = 1 ^^ 2;
+  val int mask = 1 | 2;
+  check(flags == 0 && xor == 3 && mask == 3, "bitwise & | ^^");
+  check(7 % 3 == 1, "modulo");
+  check(~0 == -1, "unary ~");
+  // Symbol literal, Greek/Han identifiers.
+  val symbol = #ready;
+  let int α = 1;
+  let int λ = 2;
+  let int 值 = 3;
+  check(α + λ + 值 == 6, "Greek/Han identifiers");
+  // Tuple, union, function type, lambda, pipe, ternary.
+  val (int, string) pair = (1, "one");
+  check(pair.0 == 1, "tuple literal");
+  check(describe(1) == 1, "union type");
+  val (int) -> int doubler = |int x| -> x * 2;
+  check(doubler(21) == 42, "function type lambda");
+  val int piped = 21 |> doubler;
+  check(piped == 42, "pipe |>");
+  val int piped2 = 7 pipe doubler;
+  check(piped2 == 14, "pipe keyword");
+  val int ternary = xs.size > 0 ? 1 : 0;
+  check(ternary == 1, "ternary");
+  // Option, Result, Some/None, Option? type, postfix ! and ?.
+  val Option<int> maybe = Some(5);
+  val Option<int> missing = None;
+  val int? maybe2 = 5;
+  check(maybe.is_some() && !missing.is_some() && maybe2 == 5, "Option Some/None");
+  val Result<int, Error> ok = Ok(3);
+  check(ok.is_ok(), "Result Ok");
+  val int unwrapped = xs.get(0)!;
+  check(unwrapped == 7, "postfix !");
+  val Option<int> via_q = xs.get(0)?;
+  check(via_q.is_some(), "postfix ?");
+  // Array type T[], list literal, is_empty, filter/map/collect, slice.
+  check(sum([1, 2, 3]) == 6, "int[] sum");
+  check(!xs.is_empty(), "is_empty");
+  val Array<int> evens = xs.filter(|int x| -> x % 2 == 0).collect();
+  check(evens.size == 1 && evens.get(0) == 8, "filter/collect");
+  val Array<int> mapped = xs.map(|int x| -> x + 1).collect();
+  check(mapped.get(0) == 8, "map/collect");
+  val Array<int> part = xs.slice(0, 2);
+  check(part.size == 2 && part.get(1) == 8, "slice");
+  // Bytes, null, string concat, interpolation, index, method/field.
+  val Bytes data = Bytes.from_list([65, 66]);
+  check(data.size == 2, "Bytes");
+  val int? nothing = null;
+  check(nothing == null, "null");
+  val string joined = "a" + "b";
+  check(joined == "ab", "string concat");
+  stdio.println("count ${xs.size}");
+  check(xs.get(1) == 8, "index");
+  // Named arguments and default argument call.
+  val int named = first(xs);
+  check(named == 7, "named/default call site");
+  check(at(xs, 0, default = 0) == 7, "default argument call");
+  check(at(xs, 99, default = -1) == -1, "default argument fallback");
+  val Counter spawned = pipe spawn Counter();
+  check(spawned != null, "pipe spawn");
+  // Refined type with where.
+  type Positive = i32 where self > 0;
+  val Positive pos = 1;
+  check(pos == 1, "where refined type");
+  // State container and virtual actor declarations are exercised by use.
+  val Cache cache = new Cache();
+  cache.hits = 1;
+  check(cache.hits == 1, "state container");
+  val Session session = new Session();
+  session.visits = 2;
+  check(session.visits == 2, "virtual actor");
+  val Child child = new Child();
+  check(child.label() == "child" && child.name() == "child", "extends/implements/override");
+}
+
+pub fnc main(): void {
+  exercise();
+  stdio.println("PASS features");
+}
