@@ -9,12 +9,12 @@
 
 fnc merge_lanes(borrow! mut Array<int> mine, borrow! mut Array<int> other): void {
   let int i = 0;
-  while i < mine.size {
-    if other.get(i) > mine.get(i) then
+  while i < mine.size do
+    if other.get(i) > mine.get(i) do
       mine.set(i, other.get(i));
     fi
     i = i + 1;
-  }
+  done
 }
 
 pub fnc main(): void {
@@ -30,17 +30,17 @@ pub fnc main(): void {
   merge_lanes(east, west);
   merge_lanes(west, east);
 
-  if !(east.get(0) == 3 && east.get(1) == 5) then
-    trap! "east convergence";
+  if !(east.get(0) == 3 && east.get(1) == 5) do
+    throw! new Error("east convergence");
   fi
-  if !(west.get(0) == 3 && west.get(1) == 5) then
-    trap! "west convergence";
+  if !(west.get(0) == 3 && west.get(1) == 5) do
+    throw! new Error("west convergence");
   fi
 
   // Idempotence: a duplicate exchange changes nothing.
   merge_lanes(east, west);
-  if !(east.get(0) == 3 && east.get(1) == 5 && west.get(0) == 3 && west.get(1) == 5) then
-    trap! "idempotent merge";
+  if !(east.get(0) == 3 && east.get(1) == 5 && west.get(0) == 3 && west.get(1) == 5) do
+    throw! new Error("idempotent merge");
   fi
 
   stdio.println("PASS crdt-fixture");
