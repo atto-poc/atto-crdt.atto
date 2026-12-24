@@ -1,0 +1,69 @@
+// Globals and built-ins: usable with NO import. stdio, the core prelude,
+// and the global helpers below are automatic bindings, not imports.
+// This file deliberately has no import declarations.
+fnc check(bool ok, string scenario): void {
+  if !ok do throw! new Error(scenario); fi
+}
+
+fnc exercise(): void {
+  // stdio is a global: no import needed.
+  stdio.println("globals");
+  stdio.stdout.write("globals");
+  // Core prelude: Option/Result constructors, Error, Array.
+  val Option<int> maybe = Some(5);
+  val Option<int> missing = None;
+  val Result<int, Error> ok = Ok(3);
+  val Result<int, Error> bad = Err(new Error("nope"));
+  check(maybe.is_some() && !missing.is_some(), "Some/None global");
+  check(ok.is_ok() && bad.is_err(), "Ok/Err global");
+  val Array<int> xs = [1, 2, 3];
+  check(xs.size == 3, "Array global");
+  // Named Boolean reductions: core prelude callables.
+  check(And(true, true) && !And(true, false), "And scalar");
+  check(Or(false, true) && !Or(false, false), "Or scalar");
+  check(Xor(true, false) && !Xor(true, true), "Xor scalar");
+  check(And([true, true, true]) && !And([true, false]), "And array");
+  check(Or([false, false, true]) && !Or([false, false]), "Or array");
+  check(Xor([true, false]) && !Xor([true, true]), "Xor array");
+  // Pair global.
+  val Pair<int, string> pair = Pair.of(1, "one");
+  check(pair.first == 1 && pair.second == "one", "Pair.of global");
+  // Set global.
+  val Set<int> set = Set.of<int>(1, 2, 3);
+  check(set.size == 3, "Set.of global");
+  // Math global.
+  check(Math.Max(1, 2, 3) == 3, "Math.Max global");
+  check(Math.Abs(-42) == 42, "Math.Abs global");
+  // Integer global.
+  check(Integer.rem(7, 3) == 1, "Integer.rem global");
+  // assert global.
+  assert.true(true);
+  assert.false(false);
+  assert.equal(42, 42);
+  assert.not_equal(42, 43);
+  // Alloc prelude: List, Map, Box, String.
+  val List<int> list = [1, 2, 3];
+  check(list.size == 3, "List global");
+  val Map<string, int> map = Map<string, int>();
+  map.set("one", 1);
+  check(map.get("one") == 1, "Map global");
+  val Box<int> box = new Box(value = 42);
+  check(box.value == 42, "Box global");
+  val String text = "hello";
+  check(text.size == 5, "String global");
+  // Fnc global type.
+  val Fnc<int, int> doubler = |int x| -> x * 2;
+  check(doubler(21) == 42, "Fnc global");
+  // Channel global (used without import in conformance).
+  val Channel<int> ch = Channel.new<int>(1);
+  writech ch, 42;
+  check(readch ch == 42, "Channel global");
+  // Task global.
+  val Task<int> work = task { return 1; };
+  check(await work == 1, "Task global");
+}
+
+pub fnc main(): void {
+  exercise();
+  stdio.println("PASS globals");
+}

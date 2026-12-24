@@ -1,0 +1,27 @@
+// PROPOSED / KEYWORD-ONLY COVERAGE — DO NOT RELY ON THESE FORMS.
+// unsafe, extern, macro, eval, impl and package appear only as reserved
+// keywords in grammar.ebnf (and `define macro` as PROPOSED in spec 01).
+// No declaration syntax for them is attested in atto-spec or in the
+// atto-platform-conformance corpus. The spellings below are recorded
+// only so the feature inventory is complete; they are not exercised
+// and must not be treated as compiler-verified. `extern` is covered
+// for real by `define external mtd` in atto-rmq-clone.atto.
+package demo;
+
+unsafe fnc raw(): int { return 0; }
+
+extern fnc host_call(int x): int { return x; }
+
+define macro DOUBLE(x) { x * 2 }
+
+fnc use_eval(): int {
+  return eval("1 + 1");
+}
+
+impl Named for Child {
+  pub fnc name(): string { return "child"; }
+}
+
+pub fnc main(): void {
+  stdio.println("PASS proposed (keyword-only, not exercised)");
+}
